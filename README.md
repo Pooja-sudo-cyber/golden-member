@@ -26,6 +26,8 @@ docker run -p 8080:8080 golden-member-service
 
 For the browser demo, open [http://localhost:8080/](http://localhost:8080/); it redirects to `/admin/status`. Demo mode uses a fixed `cbchp` tenant and an `Alvarez R.` care-manager identity, and skips bearer-token checks. It is intentionally bound to loopback and is for local demos only; never enable it on a shared or deployed service. The default profile keeps token authentication enabled.
 
+In VS Code, start **Golden Member Service (local demo)** from **Run and Debug** to activate the no-token demo profile. Starting the default application configuration instead keeps bearer-token authentication enabled.
+
 Use [Swagger UI](http://localhost:8080/swagger-ui/index.html) to explore and execute the API endpoints. In the default profile, click **Authorize** and enter a configured bearer token; in the local demo profile, no token is needed. The OpenAPI document is available at [http://localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs).
 
 ### Load the sample data

@@ -1,0 +1,64 @@
+spring:
+  application:
+    name: golden-member-service
+  jackson:
+    default-property-inclusion: always
+    serialization:
+      write-dates-as-timestamps: false
+
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+# Structured JSON logs (Spring Boot 3.4+). Application code logs only IDs, counts and timings.
+logging:
+  structured:
+    format:
+      console: ecs
+  level:
+    root: INFO
+    org.springframework.web: WARN
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+
+# Demo tokens. Override every value with environment variables outside local development.
+app:
+  tokens:
+    - token: ${ADMIN_TOKEN:dev-admin-token}
+      tenant: cbchp
+      role: ADMIN
+    - token: ${CM_ALVAREZ_TOKEN:dev-cm-alvarez}
+      tenant: cbchp
+      role: CARE_MANAGER
+      care-manager: "Alvarez R."
+    - token: ${CM_GOMEZ_TOKEN:dev-cm-gomez}
+      tenant: cbchp
+      role: CARE_MANAGER
+      care-manager: "Gomez L."
+    - token: ${CM_JACKSON_TOKEN:dev-cm-jackson}
+      tenant: cbchp
+      role: CARE_MANAGER
+      care-manager: "Jackson D."
+    - token: ${CM_CHANDRA_TOKEN:dev-cm-chandra}
+      tenant: cbchp
+      role: CARE_MANAGER
+      care-manager: "Chandra P."
+    - token: ${CM_ITO_TOKEN:dev-cm-ito}
+      tenant: cbchp
+      role: CARE_MANAGER
+      care-manager: "Ito M."
+    - token: ${CM_FAROUK_TOKEN:dev-cm-farouk}
+      tenant: cbchp
+      role: CARE_MANAGER
+      care-manager: "Farouk S."
