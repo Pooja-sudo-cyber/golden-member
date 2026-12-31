@@ -24,11 +24,66 @@ docker build -t golden-member-service .
 docker run -p 8080:8080 golden-member-service
 ```
 
+The standard Docker image uses the authenticated default profile. For an explicit local-only, token-free container demo, build and run the separate image with host networking:
+
+```bash
+docker build -f Dockerfile.demo -t golden-member-service-demo .
+docker run --rm --network host golden-member-service-demo
+```
+
+Open [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html). The demo profile binds to loopback, so `--network host` is needed; do not publish this unauthenticated demo on a LAN or public interface. Docker Desktop may require host networking to be enabled; if unavailable, use the VS Code local demo launch configuration.
+
 For the browser demo, open [http://localhost:8080/](http://localhost:8080/); it redirects to `/admin/status`. Demo mode uses a fixed `cbchp` tenant and an `Alvarez R.` care-manager identity, and skips bearer-token checks. It is intentionally bound to loopback and is for local demos only; never enable it on a shared or deployed service. The default profile keeps token authentication enabled.
 
 In VS Code, start **Golden Member Service (local demo)** from **Run and Debug** to activate the no-token demo profile. Starting the default application configuration instead keeps bearer-token authentication enabled.
 
 Use [Swagger UI](http://localhost:8080/swagger-ui/index.html) to explore and execute the API endpoints. In the default profile, click **Authorize** and enter a configured bearer token; in the local demo profile, no token is needed. The OpenAPI document is available at [http://localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs).
+
+Swagger UI groups the available endpoints by controller:
+
+![Swagger UI showing the API controller groups and schemas](docs/images/swagger-ui-demo.png)
+
+### Run the end-to-end flow in Swagger
+
+Start the local demo profile first. In Swagger UI, expand an operation, click **Try it out**, fill in the request body or path parameter, and click **Execute**. Demo mode is scoped to the `cbchp` tenant and the `Alvarez R.` care manager.
+
+1. **Ingest members** — call `POST /v1/ingest/members` once for each sample page. For each request, paste the **entire JSON file** into the request body; keep its top-level `data` array. Use [members_page_1.json](data/members_page_1.json), then [members_page_2.json](data/members_page_2.json), then [members_page_3.json](data/members_page_3.json). Each response summarizes that page's received, inserted, duplicate, and rejected records.
+2. **Ingest claims** — call `POST /v1/ingest/claims` and paste the entire [recent_claims.json](data/recent_claims.json) file as the body.
+3. **Check admin status** — execute `GET /admin/status`. The response is the HTML status page; confirm the counts and copy an `ACTIVE` merge ID from its merges table for the final step.
+4. **Look up a member** — call `POST /v1/members/lookup` with this body:
+
+   ```json
+   {
+     "memberKey": "SYN-M-476157"
+   }
+   ```
+
+   Copy `goldenId` from the response. This sample member is granted consent and assigned to the demo care manager.
+5. **Search members** — call `POST /v1/members/search` with:
+
+   ```json
+   {
+     "name": "Dolores",
+     "riskLevel": "High",
+     "gap": "COL-E"
+   }
+   ```
+
+6. **Record an outcome** — replace `{goldenId}` in `POST /v1/members/{goldenId}/outcomes` with the ID from the lookup response. Use this body; `contactedAt` is optional and defaults to now:
+
+   ```json
+   {
+     "result": "reached"
+   }
+   ```
+
+7. **Undo a merge** — call `POST /v1/merges/{mergeId}/undo`, replacing `{mergeId}` with an `ACTIVE` merge ID copied from the status page. This operation has no request body. Execute `GET /admin/status` again to see the merge marked reversed.
+
+Example status page after sample ingestion, with two merges reversed and one still active:
+
+![Admin status page showing ingest counts, runs, and merge statuses](docs/images/admin-status-demo.png)
+
+The store is in memory. Restarting the app clears the data, so ingest the pages again before repeating the flow. Re-ingesting them without a restart is idempotent and reports duplicates.
 
 ### Load the sample data
 
