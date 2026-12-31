@@ -47,6 +47,32 @@ class DemoProfileAccessTest {
     }
 
     @Test
+    void allApiRoutesAreReachableWithoutBearerTokenInDemo() throws Exception {
+        mvc.perform(post("/v1/ingest/claims")
+                        .contentType("application/json")
+                        .content("{\"data\":[]}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/v1/members/search")
+                        .contentType("application/json")
+                        .content("{}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/v1/members/lookup")
+                        .contentType("application/json")
+                        .content("{\"memberKey\":\"UNKNOWN-MEMBER\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/v1/members/unknown-golden-id/outcomes")
+                        .contentType("application/json")
+                        .content("{\"result\":\"reached\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/v1/merges/unknown-merge-id/undo"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/actuator/health/liveness"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/actuator/health/readiness"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void demoProfileRejectsNonLoopbackClients() throws Exception {
         mvc.perform(get("/admin/status").with(request -> {
                     request.setRemoteAddr("192.0.2.10");
