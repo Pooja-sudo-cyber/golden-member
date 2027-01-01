@@ -73,6 +73,22 @@ class DemoProfileAccessTest {
     }
 
     @Test
+    void csvExportWorksWithoutTokenOnLoopbackInDemo() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/v1/exports/csv'].get").exists());
+        mvc.perform(get("/v1/exports/csv"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.startsWith(
+                        "phone_number,first_name,last_name,preferred_language,open_gap_codes")));
+        mvc.perform(get("/v1/exports/csv").with(request -> {
+                    request.setRemoteAddr("192.0.2.10");
+                    return request;
+                }))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void demoProfileRejectsNonLoopbackClients() throws Exception {
         mvc.perform(get("/admin/status").with(request -> {
                     request.setRemoteAddr("192.0.2.10");

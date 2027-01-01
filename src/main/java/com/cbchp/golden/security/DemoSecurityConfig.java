@@ -27,7 +27,7 @@ public class DemoSecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/", "/swagger-ui/**", "/v3/api-docs/**", "/v3/api-docs",
                                 "/actuator/health/**", "/actuator/health").permitAll()
-                        .requestMatchers("/v1/ingest/**", "/v1/merges/**", "/admin/**")
+                        .requestMatchers("/v1/ingest/**", "/v1/merges/**", "/admin/**", "/v1/exports/**")
                         .hasRole(Role.ADMIN.name())
                         .requestMatchers("/v1/members/**", "/v1/worklist")
                         .hasRole(Role.CARE_MANAGER.name())

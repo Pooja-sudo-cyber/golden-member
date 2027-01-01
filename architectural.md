@@ -6,7 +6,7 @@ Run steps, assumptions, data issues, cuts and the scaling note are in [README.md
 
 ## API
 
-In the default profile, `/v1` endpoints need a bearer token and the tenant comes from that token. The optional local `demo` profile skips bearer tokens, uses a fixed `cbchp` tenant and `Alvarez R.` care-manager identity, and binds to loopback (`127.0.0.1`) only. Never enable it on a shared or deployed service. Member keys, names and phones go in request bodies, never in paths or query strings. Paths carry only opaque IDs.
+In the default profile, `/v1` endpoints need a bearer token and the tenant comes from that token. The optional local `demo` profile skips bearer tokens, uses a fixed `cbchp` tenant and `Alvarez R.` care-manager identity, and rejects non-loopback clients. Never enable it on a shared or deployed service. Member keys, names and phones go in request bodies, never in paths or query strings. Paths carry only opaque IDs.
 
 The interactive API explorer is served at `/swagger-ui/index.html`; its OpenAPI document is at `/v3/api-docs`. Swagger UI is public in both profiles. Authorize with a configured bearer token in the default profile; local demo requests need no token.
 
@@ -17,6 +17,7 @@ The interactive API explorer is served at `/swagger-ui/index.html`; its OpenAPI 
 | POST | `/v1/members/lookup` | `{ "memberKey": "..." }` → golden record |
 | POST | `/v1/members/search` | Filters: name, risk level, gap |
 | GET | `/v1/worklist` | Call list for the care manager the agent acts for (from the token), most open gaps first; one entry per phone number |
+| GET | `/v1/exports/csv` | Download eligible tenant golden records as a minimum-necessary CSV |
 | POST | `/v1/members/{goldenId}/outcomes` | Persist an outreach outcome |
 | POST | `/v1/merges/{mergeId}/undo` | Reverse a merge |
 | GET | `/actuator/health/liveness`, `/actuator/health/readiness` | Health and readiness |
@@ -195,6 +196,17 @@ Per `metadata.json`: `revoked` means do not contact, and members with a `decease
 - **Revoked, unknown or deceased:** still kept as full golden records (so merges stay correct and a later consent change is picked up), but **never returned by the API**.
 - **Why: privacy.** Exposing members who have not consented, or who have died, to agents or apps would disclose their health and contact data without permission. Agents get only what they need, and they only need members they are allowed to call. Opted-out members are not added, even for the measure-year deadline.
 - If any merged source row says `revoked`, the golden record is `revoked`. Consent `granted` must come from the row with the newest event time.
+
+### CSV export
+`GET /v1/exports/csv` returns a tenant-scoped download built from merged golden records, never raw source rows. It reuses `GoldenRecordRepository` and the tenant from `CurrentCaller`; ingestion, merge behavior, and the golden-record schema do not change.
+
+The [export controller](src/main/java/com/cbchp/golden/export/CsvExportController.java) returns UTF-8 CSV with a download filename and `no-store` caching. The existing default security chain requires an `ADMIN` bearer token. The local demo profile assigns its fixed demo identity without a token, but the demo filter accepts loopback clients only.
+
+The [export service](src/main/java/com/cbchp/golden/export/CsvExportService.java) reuses the already-derived golden-record fields. A record is eligible only when `consent == GRANTED`, `deceased == false`, a normalized phone number exists, and at least one gap is not marked `possiblyClosed`. The [golden-record builder](src/main/java/com/cbchp/golden/golden/GoldenRecordBuilder.java) already makes consent conservative across merged source rows, carries deceased status forward, and uses claim evidence to set gap status.
+
+The CSV contains only `phone_number`, `first_name`, `last_name`, `preferred_language`, and `open_gap_codes` (semicolon-separated). It omits internal IDs, birth year, risk, care-manager assignment, and unrelated source fields. CSV quoting and formula neutralization protect exported cell values.
+
+After generating each CSV, the controller writes an audit event with the event type, tenant ID, and caller role. It intentionally excludes row counts and all member fields (including names, phone numbers, member/golden IDs, and gap codes), so the audit event contains no exported member data.
 
 ### Worklist
 Only consented, living members are listed. Order, chosen to close the most gaps before measure-year end:

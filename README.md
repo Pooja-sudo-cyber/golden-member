@@ -2,7 +2,9 @@
 
 A Spring Boot service that idempotently ingests member exports into **per-tenant golden member records** and serves them through an API for care-gap agents.
 
-**Deployed URL:** TBD
+**Deployed app:** [Swagger UI](https://golden-member-2.onrender.com/swagger-ui/index.html)
+
+**Admin portal:** [Status page](https://golden-member-2.onrender.com/admin/status)
 
 Design details (API, pipeline, cleaning, merge and undo, consent, worklist, security) are in [architectural.md](architectural.md).
 
@@ -16,7 +18,7 @@ Design details (API, pipeline, cleaning, merge and undo, consent, worklist, secu
 # Local
 mvn spring-boot:run
 
-# Local browser demo (no bearer tokens; binds only to 127.0.0.1)
+# Local browser demo (no bearer tokens; accepts loopback clients only)
 mvn spring-boot:run -Dspring-boot.run.profiles=demo
 
 # Docker
@@ -31,13 +33,19 @@ docker build -f Dockerfile.demo -t golden-member-service-demo .
 docker run --rm --network host golden-member-service-demo
 ```
 
-Open [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html). The demo profile binds to loopback, so `--network host` is needed; do not publish this unauthenticated demo on a LAN or public interface. Docker Desktop may require host networking to be enabled; if unavailable, use the VS Code local demo launch configuration.
+Open [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html). The demo filter accepts loopback clients only, so `--network host` is needed to preserve the loopback client address; do not publish this unauthenticated demo on a LAN or public interface. Docker Desktop may require host networking to be enabled; if unavailable, use the VS Code local demo launch configuration.
 
-For the browser demo, open [http://localhost:8080/](http://localhost:8080/); it redirects to `/admin/status`. Demo mode uses a fixed `cbchp` tenant and an `Alvarez R.` care-manager identity, and skips bearer-token checks. It is intentionally bound to loopback and is for local demos only; never enable it on a shared or deployed service. The default profile keeps token authentication enabled.
+For the browser demo, open [http://localhost:8080/](http://localhost:8080/); it redirects to `/admin/status`. Demo mode uses a fixed `cbchp` tenant and an `Alvarez R.` care-manager identity, and skips bearer-token checks. Its filter rejects non-loopback clients, so it is for local demos only; never enable it on a shared or deployed service. The default profile keeps token authentication enabled.
 
 In VS Code, start **Golden Member Service (local demo)** from **Run and Debug** to activate the no-token demo profile. Starting the default application configuration instead keeps bearer-token authentication enabled.
 
 Use [Swagger UI](http://localhost:8080/swagger-ui/index.html) to explore and execute the API endpoints. In the default profile, click **Authorize** and enter a configured bearer token; in the local demo profile, no token is needed. The OpenAPI document is available at [http://localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs).
+
+### CSV export
+
+`GET /v1/exports/csv` downloads a tenant-scoped CSV from merged golden records. It includes only phone number, first and last name when available, preferred language, and active open-gap codes. A record is included only when consent is `granted`, the member is not deceased, a phone number is present, and at least one gap is not marked possibly closed. In the local demo profile it is available without a token over loopback; the default profile requires an `ADMIN` bearer token.
+
+The CSV columns are `phone_number`, `first_name`, `last_name`, `preferred_language`, and `open_gap_codes` (multiple codes separated by semicolons). Set a non-development `ADMIN_TOKEN` before enabling access on a deployed service.
 
 Swagger UI groups the available endpoints by controller:
 
@@ -137,7 +145,7 @@ To load another tenant's exports, use that tenant's admin token; its data is kep
 - Event time for a record is `last_contact_at` in UTC; if it is missing, `snapshot_date` is used.
 - Claims link to members through `member_key`.
 - **The agent is software acting on behalf of one care manager**, not the care manager themself. It sees only that manager's members. A team-wide agent across managers is out of scope.
-- **Auth:** the default profile requires static bearer tokens configured per tenant and care manager (e.g. `Alvarez R.`), plus one admin token per tenant. The optional local `demo` profile bypasses tokens, binds only to loopback, and uses the fixed `cbchp` tenant and `Alvarez R.` care-manager identity; never use it outside a local demo.
+- **Auth:** the default profile requires static bearer tokens configured per tenant and care manager (e.g. `Alvarez R.`), plus one admin token per tenant. The optional local `demo` profile bypasses tokens, accepts only loopback clients, and uses the fixed `cbchp` tenant and `Alvarez R.` care-manager identity; never use it outside a local demo.
 - A member's care manager is the value on the winning source row. If merged rows disagree, the newest event time wins.
 - Any reported `deceased_date` in a cluster marks the golden record deceased (never exposed).
 - No cover for absent care managers in this demo; reassignment happens upstream in the source data.
